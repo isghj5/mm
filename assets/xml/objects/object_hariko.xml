@@ -5,5 +5,9 @@
         <DList Name="gHarikoFaceDL" Offset="0x110" /> <!-- Original name is "hariko_atamaT_model" -->
         <Texture Name="gHarikoBodyTex" OutName="hariko_body" Format="rgba16" Width="8" Height="8" Offset="0x1A0" />
         <Texture Name="gHarikoFaceTex" OutName="hariko_face" Format="rgba16" Width="16" Height="16" Offset="0x220" />
+        <DList Name="gHarikoCowBodyDL" Offset="0x790" />
+        <Texture Name="gHarikoCowBodyTex" OutName="cow_body" Format="i8" Width="8" Height="8" Offset="0x970" />
+        <Texture Name="gHarikoCowDetailTex" OutName="cow_detail" Format="ci8" Width="8" Height="8" Offset="0x9B0" />
+        <Texture Name="gHarikoCowDetailPalette" OutName="cow_detail_palette" Format="rgba16" Width="256" Height="1" Offset="0x9F0" /> <!-- 256-entry TLUT -->
     </File>
 </Root>

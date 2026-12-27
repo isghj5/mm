@@ -14,6 +14,7 @@ typedef struct ObjHariko {
     /* 0x14C */ Vec3s headRot;
     /* 0x152 */ s16 headOffset;
     /* 0x154 */ s16 unk154; // Set but not used
-} ObjHariko; // size = 0x158
+    /* 0x158 */ f32 bodyScale; // Full-body size multiplier, computed once in Init
+} ObjHariko; // size = 0x15C
 
 #endif // Z_OBJ_HARIKO_H

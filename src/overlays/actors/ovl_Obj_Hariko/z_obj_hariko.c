@@ -10,10 +10,20 @@
 
 #define FLAGS (ACTOR_FLAG_DRAW_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA)
 
+/* params bit layout (upper byte only; low byte unused):
+   bit 15 (0x8000): draw the body (full figurine).
+   bits 8-14 (mask 0x7F00): size steps - 0 is vanilla size (1.0x),
+   each step adds 0.1x, so size field 0x0A is 2.0x and 0x28 is 5.0x.
+   params == 0 (all vanilla spawns): head only, as in the original actor. */
+#define OBJ_HARIKO_PARAMS_DRAW_BODY 0x8000
+#define OBJ_HARIKO_PARAMS_SIZE_MASK 0x7F00
+
 void ObjHariko_Init(Actor* thisx, PlayState* play);
 void ObjHariko_Destroy(Actor* thisx, PlayState* play);
 void ObjHariko_Update(Actor* thisx, PlayState* play);
 void ObjHariko_Draw(Actor* thisx, PlayState* play);
+void ObjHariko_DrawHead(ObjHariko* this, PlayState* play);
+void ObjHariko_DrawFull(ObjHariko* this, PlayState* play);
 
 void ObjHariko_SetupWait(ObjHariko* this);
 void ObjHariko_Wait(ObjHariko* this, PlayState* play);
@@ -37,6 +47,8 @@ void ObjHariko_Init(Actor* thisx, PlayState* play) {
     ObjHariko* this = (ObjHariko*)thisx;
 
     Actor_SetScale(&this->actor, 0.1f);
+    /* Size field (bits 8-14 of params) is static: resolve it once here. */
+    this->bodyScale = 1.0f + (0.1f * (f32)((this->actor.params & OBJ_HARIKO_PARAMS_SIZE_MASK) >> 8));
     this->headRot.x = 0;
     this->headRot.y = 0;
     this->headRot.z = 0;
@@ -87,6 +99,14 @@ void ObjHariko_Update(Actor* thisx, PlayState* play) {
 void ObjHariko_Draw(Actor* thisx, PlayState* play) {
     ObjHariko* this = (ObjHariko*)thisx;
 
+    if (this->actor.params & OBJ_HARIKO_PARAMS_DRAW_BODY) {
+        ObjHariko_DrawFull(this, play);
+    } else {
+        ObjHariko_DrawHead(this, play);
+    }
+}
+
+void ObjHariko_DrawHead(ObjHariko* this, PlayState* play) {
     OPEN_DISPS(play->state.gfxCtx);
 
     Gfx_SetupDL25_Opa(play->state.gfxCtx);
@@ -98,6 +118,31 @@ void ObjHariko_Draw(Actor* thisx, PlayState* play) {
     MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, play->state.gfxCtx);
     gSPDisplayList(POLY_OPA_DISP++, gHarikoBodyDL);
     gSPDisplayList(POLY_OPA_DISP++, gHarikoFaceDL);
+
+    Matrix_Pop();
+
+    CLOSE_DISPS(play->state.gfxCtx);
+}
+
+void ObjHariko_DrawFull(ObjHariko* this, PlayState* play) {
+    OPEN_DISPS(play->state.gfxCtx);
+
+    Gfx_SetupDL25_Opa(play->state.gfxCtx);
+
+    Matrix_Push();
+    /* Model base is at local y = -100 (10 world units at scale 0.1), so
+       lift by that offset - scaled - to stand on the actor position
+       instead of centering on it. The head pivot moves with the lift. */
+    Matrix_Translate(0.0f, 100.0f * this->bodyScale, 0.0f, MTXMODE_APPLY);
+    if (this->bodyScale != 1.0f) {
+        Matrix_Scale(this->bodyScale, this->bodyScale, this->bodyScale, MTXMODE_APPLY);
+    }
+
+    MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, play->state.gfxCtx);
+    gSPDisplayList(POLY_OPA_DISP++, gHarikoCowBodyDL);
+
+    /* Head inherits the lifted, scaled matrix; DrawHead pushes/pops its own. */
+    ObjHariko_DrawHead(this, play);
 
     Matrix_Pop();
 
