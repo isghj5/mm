@@ -375,20 +375,22 @@ void EnGs_CloseSongListen(EnGs* this, PlayState* play) {
     }
 }
 
-//} (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 1.0f, 0.03f, 0.001f, 5, 0) == 0.0f)) {
-//if (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 0.8f, 0.005f, 0.001f, 7, 0) == 0.0f) {
-//if (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 0.8f, 0.007f, 0.001f, 7, 0) == 0.0f) {
 
-f32 func_80998334(EnGs* this, PlayState* play, f32* arg2, f32* arg3, s16* arg4, f32 arg5, f32 arg6, f32 arg7, s32 arg8, s32 arg9) {
-    f32 sp2C = Math_SmoothStepToF(arg2, *arg3, arg5, arg6, arg7);
+// (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 1.0f, 0.03f, 0.001f, 5, 0) == 0.0f)) {
+// (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 0.8f, 0.005f, 0.001f, 7, 0) == 0.0f) {
+// (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 0.8f, 0.007f, 0.001f, 7, 0) == 0.0f) {
+// smoothing bouncy motions back to zero
+f32 func_80998334(EnGs* this, PlayState* play, f32* amp, f32* target, s16* counter, f32 fraction, f32 step, f32 minStep, s32 arg8, s32 arg9) {
+    f32 ret = Math_SmoothStepToF(amp, *target, fraction, step, minStep);
 
+    // this is always 0 in the three vanilla calls, so it smooths twice as fast
     if (arg9 == 0) {
-        sp2C = Math_SmoothStepToF(arg2, *arg3, arg5, arg6, arg7);
-        this->unk_1B0[0].x = (sinf(DEG_TO_RAD((*arg4 % arg8) * (1.0f / arg8) * 360.0f)) * *arg2) + 1.0f;
-        this->unk_1B0[0].y = 1.0f - (sinf(DEG_TO_RAD((*arg4 % arg8) * (1.0f / arg8) * 360.0f)) * *arg2);
-        (*arg4)++;
+        ret = Math_SmoothStepToF(amp, *target, fraction, step, minStep);
+        this->unk_1B0[0].x = (sinf(DEG_TO_RAD((*counter % arg8) * (1.0f / arg8) * 360.0f)) * *amp) + 1.0f;
+        this->unk_1B0[0].y = 1.0f - (sinf(DEG_TO_RAD((*counter % arg8) * (1.0f / arg8) * 360.0f)) * *amp);
+        (*counter)++;
     }
-    return sp2C;
+    return ret;
 }
 
 void EnGs_SetupSongSet(EnGs* this, PlayState* play) {
@@ -447,7 +449,6 @@ void EnGs_SongSet(EnGs* this, PlayState* play) {
     }
 }
 
-// this is part of the song set, is this spinning or before spinning?
 void func_80998704(EnGs* this, PlayState* play) {
     this->cutsceneStage = 0;
     this->flags &= ~(0x100 | 0x4);
@@ -456,49 +457,49 @@ void func_80998704(EnGs* this, PlayState* play) {
 }
 
 void func_8099874C(EnGs* this, PlayState* play) {
-    s32 phi_v0 = 0;
+    s32 reactionReturnValue = 0;
 
     switch (this->reaction) {
         case REACTION_CLOCK:
-            phi_v0 = EnGs_Clock(this, play);
+            reactionReturnValue = EnGs_Clock(this, play);
             break;
 
         case REACTION_WOBBLE:
-            phi_v0 = EnGs_Wobble(this, play);
+            reactionReturnValue = EnGs_Wobble(this, play);
             break;
 
         case REACTION_SQUISH:
-            phi_v0 = EnGs_Squish(this, play);
+            reactionReturnValue = EnGs_Squish(this, play);
             break;
 
         case REACTION_STETCH_N_SPIN:
         case REACTION_SONG:
-            phi_v0 = EnGs_SpinAndStetch(this, play);
+            reactionReturnValue = EnGs_SpinAndStetch(this, play);
             break;
 
         case REACTION_TAKEOFF:
-            phi_v0 = EnGs_TakeOffRocket(this, play);
+            reactionReturnValue = EnGs_TakeOffRocket(this, play);
             break;
 
         default:
             break;
     }
 
-    if (phi_v0 == 0) {
+    if (reactionReturnValue == 0) {
         this->motionBlurAlphaTarget = 0;
         if ((this->reaction == REACTION_SONG) && (this->songColorId != COLOR_INDEX_NONE)) {
             s32 i;
 
             CutsceneManager_Stop(this->csIdList[0]);
-            phi_v0 = 1;
+            reactionReturnValue = 1;
 
             for (i = 0; i < 4; i++) {
                 if (((gSaveContext.save.saveInfo.unk_EA0 >> (i * 3)) & 7) != (u32)this->songColorId) {
-                    phi_v0 = 0;
+                    reactionReturnValue = 0;
                 }
             }
 
-            if (phi_v0 != 0) {
+            if (reactionReturnValue != 0) {
                 this->getItemId = -1;
                 switch (this->songColorId) {
                     case 1:
@@ -571,8 +572,8 @@ s32 EnGs_Clock(EnGs* this, PlayState* play) {
         this->flags |= 1;
         this->quakeY = 5;
         this->quakeDuration = 40;
-        this->unk_197++;
-        this->unk_197 &= 0xF;
+        this->timer197++;
+        this->timer197 &= 0xF;
         this->cutsceneStage = 1;
 
         this->unk_1DC = 0.5f;
@@ -584,7 +585,7 @@ s32 EnGs_Clock(EnGs* this, PlayState* play) {
                 (Message_GetState(&play->msgCtx) == TEXT_STATE_NONE)) {
                 this->motionBlurAlphaTarget = 0;
                 Actor_PlaySfx(&this->actor, NA_SE_EV_FAIVE_LUPY_COUNT);
-                Message_StartTextbox(play, 0x20D2, NULL);
+                Message_StartTextbox(play, 0x20D2, NULL); // hours remaining
             }
             this->flags &= ~1;
             sp3C = 0;
@@ -606,8 +607,8 @@ s32 EnGs_Wobble(EnGs* this, PlayState* play) {
         this->flags |= 1;
         this->quakeY = 5;
         this->quakeDuration = 40;
-        this->unk_197--;
-        this->unk_197 &= 0xF;
+        this->timer197--;
+        this->timer197 &= 0xF;
         this->cutsceneStage = 1;
     } else if (this->cutsceneStage == 1) {
         this->unk_19E[0].z = DEG_TO_BINANG((this->counter % 8) * 0.125f * 360.0f);
@@ -886,7 +887,7 @@ s32 EnGs_TakeOffRocket(EnGs* this, PlayState* play) {
             this->quakeDuration = 20;
             this->flags |= 1;
             this->motionBlurAlphaTarget = 200;
-            this->unk_1E0 = (this->unk_197 >> 2) * 0x444;
+            this->unk_1E0 = (this->timer197 >> 2) * 0x444;
         }
     }
 

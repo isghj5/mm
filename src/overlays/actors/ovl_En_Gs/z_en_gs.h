@@ -51,12 +51,13 @@ typedef struct EnGs {
     /* 0x194 */ s8 songColorId;
     /* 0x195 */ u8 textIdOffset;
     /* 0x196 */ u8 switchFlag;
-    /* 0x197 */ s8 unk_197;
+    /* 0x197 */ s8 timer197;
     /* 0x198 */ s16 gossipGrottoIndex; // 0-4, left to right, for the gossip grotto spawns
     /* 0x19A */ s16 flags;
     /* 0x19C */ s8 reaction;
     /* 0x19D */ u8 cutsceneStage;
     /* 0x19E */ Vec3s unk_19E[3];
+    // the zero index appears to be wobble rotation, but why are they two in an array?
     /* 0x1B0 */ Vec3f unk_1B0[2];
     /* 0x1C8 */ UNK_TYPE1 unk1C8[0xC]; // unused: never referenced
     /* 0x1D4 */ s16 counter; // also a timer, damn it is this one of his actors?
