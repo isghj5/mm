@@ -21,24 +21,24 @@ void EnGs_Destroy(Actor* thisx, PlayState* play);
 void EnGs_Update(Actor* thisx, PlayState* play);
 void EnGs_Draw(Actor* thisx, PlayState* play);
 
-void func_80997D14(EnGs* this, PlayState* play);
-void func_80997D38(EnGs* this, PlayState* play);
-void func_80997E4C(EnGs* this, PlayState* play);
-void func_80998040(EnGs* this, PlayState* play);
-void func_8099807C(EnGs* this, PlayState* play);
-void func_80998300(EnGs* this, PlayState* play);
-void func_809984F4(EnGs* this, PlayState* play);
-void func_809985B8(EnGs* this, PlayState* play);
+void EnGs_SetupIdle(EnGs* this, PlayState* play);
+void EnGs_Idle(EnGs* this, PlayState* play);
+void EnGs_Talk(EnGs* this, PlayState* play);
+void EnGs_DisplayOcarinaStaff(EnGs* this, PlayState* play);
+void EnGs_AcceptsOcarinaSong(EnGs* this, PlayState* play);
+void EnGs_CloseSongListen(EnGs* this, PlayState* play);
+void EnGs_SetupSongSet(EnGs* this, PlayState* play);
+void EnGs_SongSet(EnGs* this, PlayState* play);
 void func_80998704(EnGs* this, PlayState* play);
 void func_8099874C(EnGs* this, PlayState* play);
 void func_809989B4(EnGs* this, PlayState* play);
 void func_809989F4(EnGs* this, PlayState* play);
-s32 func_80998A48(EnGs* this, PlayState* play);
-s32 func_80998BBC(EnGs* this, PlayState* play);
-s32 func_80998D44(EnGs* this, PlayState* play);
-s32 func_80998F9C(EnGs* this, PlayState* play);
-s32 func_809995A4(EnGs* this, PlayState* play);
-void func_80999A8C(EnGs* this, PlayState* play);
+s32 EnGs_Clock(EnGs* this, PlayState* play);
+s32 EnGs_Wobble(EnGs* this, PlayState* play);
+s32 EnGs_Squish(EnGs* this, PlayState* play);
+s32 EnGs_SpinAndStetch(EnGs* this, PlayState* play);
+s32 EnGs_TakeOffRocket(EnGs* this, PlayState* play);
+void EnGs_Die(EnGs* this, PlayState* play);
 void func_80999AC0(EnGs* this);
 
 ActorProfile En_Gs_Profile = {
@@ -75,39 +75,46 @@ static ColliderCylinderInit sCylinderInit = {
 
 static CollisionCheckInfoInit2 sColChkInfoInit = { 0, 0, 0, 0, MASS_IMMOVABLE };
 
+#define GS_DMGEFF_NONE           0x0
+#define GS_DMGEFF_SPIN_N_STETCH  0xB
+#define GS_DMGEFF_TAKEOFF        0xC
+#define GS_DMGEFF_SQUISH         0xD
+#define GS_DMGEFF_WOBBLE         0xE
+#define GS_DMGEFF_CLOCK          0xF
+
 static DamageTable sDamageTable = {
-    /* Deku Nut       */ DMG_ENTRY(0, 0xE),
-    /* Deku Stick     */ DMG_ENTRY(0, 0xF),
-    /* Horse trample  */ DMG_ENTRY(0, 0x0),
-    /* Explosives     */ DMG_ENTRY(0, 0xC),
-    /* Zora boomerang */ DMG_ENTRY(0, 0xE),
-    /* Normal arrow   */ DMG_ENTRY(0, 0xE),
-    /* UNK_DMG_0x06   */ DMG_ENTRY(0, 0x0),
-    /* Hookshot       */ DMG_ENTRY(0, 0xE),
-    /* Goron punch    */ DMG_ENTRY(0, 0xD),
-    /* Sword          */ DMG_ENTRY(0, 0xF),
-    /* Goron pound    */ DMG_ENTRY(0, 0xD),
-    /* Fire arrow     */ DMG_ENTRY(0, 0xB),
-    /* Ice arrow      */ DMG_ENTRY(0, 0xB),
-    /* Light arrow    */ DMG_ENTRY(0, 0xB),
-    /* Goron spikes   */ DMG_ENTRY(0, 0xE),
-    /* Deku spin      */ DMG_ENTRY(0, 0xE),
-    /* Deku bubble    */ DMG_ENTRY(0, 0xD),
-    /* Deku launch    */ DMG_ENTRY(0, 0x0),
-    /* UNK_DMG_0x12   */ DMG_ENTRY(0, 0x0),
-    /* Zora barrier   */ DMG_ENTRY(0, 0x0),
-    /* Normal shield  */ DMG_ENTRY(0, 0x0),
-    /* Light ray      */ DMG_ENTRY(0, 0x0),
-    /* Thrown object  */ DMG_ENTRY(0, 0xE),
-    /* Zora punch     */ DMG_ENTRY(0, 0xE),
-    /* Spin attack    */ DMG_ENTRY(0, 0xE),
-    /* Sword beam     */ DMG_ENTRY(0, 0xE),
-    /* Normal Roll    */ DMG_ENTRY(0, 0x0),
-    /* UNK_DMG_0x1B   */ DMG_ENTRY(0, 0x0),
-    /* UNK_DMG_0x1C   */ DMG_ENTRY(0, 0x0),
-    /* Unblockable    */ DMG_ENTRY(0, 0x0),
-    /* UNK_DMG_0x1E   */ DMG_ENTRY(0, 0x0),
-    /* Powder Keg     */ DMG_ENTRY(0, 0xC),
+    /* Deku Nut       */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Deku Stick     */ DMG_ENTRY(0, GS_DMGEFF_CLOCK),
+    /* Horse trample  */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Explosives     */ DMG_ENTRY(0, GS_DMGEFF_TAKEOFF),
+    /* Zora boomerang */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Normal arrow   */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* UNK_DMG_0x06   */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Hookshot       */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Goron punch    */ DMG_ENTRY(0, GS_DMGEFF_SQUISH),
+    /* Sword          */ DMG_ENTRY(0, GS_DMGEFF_CLOCK),
+    /* Goron pound    */ DMG_ENTRY(0, GS_DMGEFF_SQUISH),
+    /* Fire arrow     */ DMG_ENTRY(0, GS_DMGEFF_SPIN_N_STETCH),
+    /* Ice arrow      */ DMG_ENTRY(0, GS_DMGEFF_SPIN_N_STETCH),
+    /* Light arrow    */ DMG_ENTRY(0, GS_DMGEFF_SPIN_N_STETCH),
+    /* Goron spikes   */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Deku spin      */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Deku bubble    */ DMG_ENTRY(0, GS_DMGEFF_SQUISH),
+    /* Deku launch    */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* UNK_DMG_0x12   */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Zora barrier   */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Normal shield  */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Light ray      */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Thrown object  */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Zora punch     */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Spin attack    */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Sword beam     */ DMG_ENTRY(0, GS_DMGEFF_WOBBLE),
+    /* Normal Roll    */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* UNK_DMG_0x1B   */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* UNK_DMG_0x1C   */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Unblockable    */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* UNK_DMG_0x1E   */ DMG_ENTRY(0, GS_DMGEFF_NONE),
+    /* Powder Keg     */ DMG_ENTRY(0, GS_DMGEFF_TAKEOFF),
 };
 
 // not sure what we are getting here, but we are getting some value from save data
@@ -124,8 +131,7 @@ s8 func_80997A90(s16 type, s16 gossipGrottoIndex) {
     return returnVar;
 }
 
-// EnGs_GetSongColor
-void func_80997AFC(s32 idx, Color_RGB8* destColor) {
+void EnGs_GetSongColor(s32 idx, Color_RGB8* destColor) {
     static Color_RGB8 sSongColors[] = {
         { 255, 255, 255 }, // default, no color change
         { 150, 255, 100 }, // sonata is green
@@ -160,7 +166,7 @@ void EnGs_Init(Actor* thisx, PlayState* play) {
     this->colorLerpFactor = 1.0f;
 
     this->songColorId = func_80997A90(this->actor.params, this->gossipGrottoIndex);
-    func_80997AFC(this->songColorId, &this->primColor); 
+    EnGs_GetSongColor(this->songColorId, &this->primColor); 
     this->targetColor = this->primColor;
 
     Math_Vec3f_Copy(&this->unk_1B0[0], &gOneVec3f); // manual clear? in init?
@@ -173,7 +179,7 @@ void EnGs_Init(Actor* thisx, PlayState* play) {
         this->collider.dim.radius *= 1.5f;
         this->collider.dim.height *= 1.5f;
     }
-    func_80997D14(this, play);
+    EnGs_SetupIdle(this, play);
 }
 
 void EnGs_Destroy(Actor* thisx, PlayState* play) {
@@ -183,14 +189,12 @@ void EnGs_Destroy(Actor* thisx, PlayState* play) {
     Play_DisableMotionBlur();
 }
 
-// EnGs_SetupIdle
-void func_80997D14(EnGs* this, PlayState* play) {
+void EnGs_SetupIdle(EnGs* this, PlayState* play) {
     this->flags &= ~FLAG_TALKING;
-    this->actionFunc = func_80997D38;
+    this->actionFunc = EnGs_Idle;
 }
 
-// EnGs_Idle
-void func_80997D38(EnGs* this, PlayState* play) {
+void EnGs_Idle(EnGs* this, PlayState* play) {
     static f32 sTalkDistances[] = { 40.0f, 60.0f, 40.0f, 40.0f };
 
     if (Message_GetState(&play->msgCtx) == TEXT_STATE_NONE) {
@@ -205,19 +209,17 @@ void func_80997D38(EnGs* this, PlayState* play) {
     }
 }
 
-// EnGs_SetupTalk
-void func_80997DEC(EnGs* this, PlayState* play) {
+void EnGs_SetupTalk(EnGs* this, PlayState* play) {
     if (Player_GetMask(play) == PLAYER_MASK_TRUTH) {
         this->currentTextId = 0x20D1; // my mask lets me hear its thoughts
     } else {
         this->currentTextId = 0x20D0; // the eye is looking at me
     }
     this->flags |= FLAG_TALKING;
-    this->actionFunc = func_80997E4C;
+    this->actionFunc = EnGs_Talk;
 }
 
-// EnGs_Talk
-void func_80997E4C(EnGs* this, PlayState* play) {
+void EnGs_Talk(EnGs* this, PlayState* play) {
     switch (Message_GetState(&play->msgCtx)) {
         case TEXT_STATE_NONE:
             Message_StartTextbox(play, this->currentTextId, &this->actor);
@@ -234,7 +236,7 @@ void func_80997E4C(EnGs* this, PlayState* play) {
             if (Message_ShouldAdvance(play)) {
                 switch (play->msgCtx.currentTextId) {
                     case 0x20D0: // no mask
-                        func_80997D14(this, play);
+                        EnGs_SetupIdle(this, play);
                         break;
 
                     case 0x20D1: // mask
@@ -270,7 +272,7 @@ void func_80997E4C(EnGs* this, PlayState* play) {
                         break;
 
                     default:
-                        func_80997D14(this, play);
+                        EnGs_SetupIdle(this, play);
                         break;
                 }
             }
@@ -281,19 +283,20 @@ void func_80997E4C(EnGs* this, PlayState* play) {
     }
 }
 
-void func_80997FF0(EnGs* this, PlayState* play) {
+
+void EnGs_StartSongListen(EnGs* this, PlayState* play) {
     if (SubS_StartCutscene(&this->actor, play->playerCsIds[PLAYER_CS_ID_ITEM_OCARINA], CS_ID_NONE,
                            SUBS_CUTSCENE_NORMAL)) {
-        func_80998040(this, play);
+        EnGs_DisplayOcarinaStaff(this, play);
     }
 }
 
-void func_80998040(EnGs* this, PlayState* play) {
+void EnGs_DisplayOcarinaStaff(EnGs* this, PlayState* play) {
     Message_DisplayOcarinaStaff(play, OCARINA_ACTION_FREE_PLAY);
-    this->actionFunc = func_8099807C;
+    this->actionFunc = EnGs_AcceptsOcarinaSong;
 }
 
-void func_8099807C(EnGs* this, PlayState* play) {
+void EnGs_AcceptsOcarinaSong(EnGs* this, PlayState* play) {
     switch (play->msgCtx.ocarinaMode) {
         case OCARINA_MODE_EVENT:
             switch (play->msgCtx.lastPlayedSong) {
@@ -320,31 +323,31 @@ void func_8099807C(EnGs* this, PlayState* play) {
 
                 case OCARINA_SONG_SONATA:
                     if ((this->actor.params == ENGS_TYPE_SONG_BIG) && (GET_PLAYER_FORM == PLAYER_FORM_DEKU)) {
-                        this->songColorId = 1;
-                        this->unk_19C = 5;
+                        this->songColorId = COLOR_INDEX_GREEN;
+                        this->reaction = REACTION_SONG;
                         this->flags |= 1;
                         func_80999AC0(this);
-                        func_809984F4(this, play);
+                        EnGs_SetupSongSet(this, play);
                     }
                     break;
 
                 case OCARINA_SONG_NEW_WAVE:
                     if ((this->actor.params == ENGS_TYPE_SONG_BIG) && (GET_PLAYER_FORM == PLAYER_FORM_ZORA)) {
-                        this->songColorId = 3;
-                        this->unk_19C = 5;
+                        this->songColorId = COLOR_INDEX_BLUE;
+                        this->reaction = REACTION_SONG;
                         this->flags |= 1;
                         func_80999AC0(this);
-                        func_809984F4(this, play);
+                        EnGs_SetupSongSet(this, play);
                     }
                     break;
 
                 case OCARINA_SONG_GORON_LULLABY:
                     if ((this->actor.params == ENGS_TYPE_SONG_BIG) && (GET_PLAYER_FORM == PLAYER_FORM_GORON)) {
-                        this->songColorId = 2;
-                        this->unk_19C = 5;
+                        this->songColorId = COLOR_INDEX_RED;
+                        this->reaction = REACTION_SONG;
                         this->flags |= 1;
                         func_80999AC0(this);
-                        func_809984F4(this, play);
+                        EnGs_SetupSongSet(this, play);
                     }
                     break;
 
@@ -355,10 +358,10 @@ void func_8099807C(EnGs* this, PlayState* play) {
 
         case OCARINA_MODE_NONE:
         case OCARINA_MODE_END:
-            func_80998300(this, play);
+            EnGs_CloseSongListen(this, play);
             FALLTHROUGH;
         case OCARINA_MODE_APPLY_DOUBLE_SOT:
-            func_80997D14(this, play);
+            EnGs_SetupIdle(this, play);
             break;
 
         default:
@@ -366,14 +369,17 @@ void func_8099807C(EnGs* this, PlayState* play) {
     }
 }
 
-void func_80998300(EnGs* this, PlayState* play) {
+void EnGs_CloseSongListen(EnGs* this, PlayState* play) {
     if (this->actor.csId != CS_ID_NONE) {
         CutsceneManager_Stop(play->playerCsIds[PLAYER_CS_ID_ITEM_OCARINA]);
     }
 }
 
-f32 func_80998334(EnGs* this, PlayState* play, f32* arg2, f32* arg3, s16* arg4, f32 arg5, f32 arg6, f32 arg7, s32 arg8,
-                  s32 arg9) {
+//} (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 1.0f, 0.03f, 0.001f, 5, 0) == 0.0f)) {
+//if (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 0.8f, 0.005f, 0.001f, 7, 0) == 0.0f) {
+//if (func_80998334(this, play, &this->unk_1DC, &this->unk_1E0, &this->counter, 0.8f, 0.007f, 0.001f, 7, 0) == 0.0f) {
+
+f32 func_80998334(EnGs* this, PlayState* play, f32* arg2, f32* arg3, s16* arg4, f32 arg5, f32 arg6, f32 arg7, s32 arg8, s32 arg9) {
     f32 sp2C = Math_SmoothStepToF(arg2, *arg3, arg5, arg6, arg7);
 
     if (arg9 == 0) {
@@ -385,16 +391,17 @@ f32 func_80998334(EnGs* this, PlayState* play, f32* arg2, f32* arg3, s16* arg4, 
     return sp2C;
 }
 
-void func_809984F4(EnGs* this, PlayState* play) {
+void EnGs_SetupSongSet(EnGs* this, PlayState* play) {
     EnGs* gossipStone = NULL;
 
+    // find other gossip stones that have been set with the same color, and make them join in the spin
     do {
         gossipStone = (EnGs*)SubS_FindActor(play, &gossipStone->actor, ACTORCAT_PROP, ACTOR_EN_GS);
         if (gossipStone != NULL) {
             if ((this != gossipStone) && (this->songColorId == gossipStone->songColorId)) {
                 gossipStone->flags |= 1;
                 func_80999AC0(gossipStone);
-                gossipStone->unk_19C = 3;
+                gossipStone->reaction = REACTION_STETCH_N_SPIN;
                 func_80998704(gossipStone, play);
             }
             gossipStone = (EnGs*)gossipStone->actor.next;
@@ -402,22 +409,24 @@ void func_809984F4(EnGs* this, PlayState* play) {
     } while (gossipStone != NULL);
 
     Player_SetCsActionWithHaltedActors(play, &this->actor, PLAYER_CSACTION_WAIT);
-    this->actionFunc = func_809985B8;
+    this->actionFunc = EnGs_SongSet;
 }
 
-// song cutscene?
-void func_809985B8(EnGs* this, PlayState* play) {
+void EnGs_SongSet(EnGs* this, PlayState* play) {
     EnGs* gossipStone;
-    Vec3f sp38;
+    Vec3f heightTarget;
 
     if (SubS_StartCutscene(&this->actor, this->csIdList[0], CS_ID_NONE, SUBS_CUTSCENE_WITH_PLAYER)) {
         Player* player = GET_PLAYER(play);
 
         Matrix_RotateYS(this->actor.shape.rot.y, MTXMODE_NEW);
-        Matrix_MultVecZ(160.0f, &sp38); // are we growing in size? this is the song cutscene?
-        Math_Vec3f_Sum(&player->actor.world.pos, &sp38, &player->actor.world.pos);
+        Matrix_MultVecZ(160.0f, &heightTarget);
+        Math_Vec3f_Sum(&player->actor.world.pos, &heightTarget, &player->actor.world.pos);
         Math_Vec3f_Copy(&player->actor.prevPos, &player->actor.world.pos);
         this->colorLerpFactor = 0.0f;
+    
+        // this should probably be a macro: setting in save data, which song we used on this stone, 
+        // so the final stone knows if we used the right songs on all of them
         gSaveContext.save.saveInfo.unk_EA0 = ((u32)gSaveContext.save.saveInfo.unk_EA0 & ~(7 << (this->gossipGrottoIndex * 3))) |
                                              ((this->songColorId & 7) << (this->gossipGrottoIndex * 3));
         gossipStone = NULL;
@@ -438,6 +447,7 @@ void func_809985B8(EnGs* this, PlayState* play) {
     }
 }
 
+// this is part of the song set, is this spinning or before spinning?
 void func_80998704(EnGs* this, PlayState* play) {
     this->cutsceneStage = 0;
     this->flags &= ~(0x100 | 0x4);
@@ -448,26 +458,26 @@ void func_80998704(EnGs* this, PlayState* play) {
 void func_8099874C(EnGs* this, PlayState* play) {
     s32 phi_v0 = 0;
 
-    switch (this->unk_19C) {
-        case 0:
-            phi_v0 = func_80998A48(this, play);
+    switch (this->reaction) {
+        case REACTION_CLOCK:
+            phi_v0 = EnGs_Clock(this, play);
             break;
 
-        case 1:
-            phi_v0 = func_80998BBC(this, play);
+        case REACTION_WOBBLE:
+            phi_v0 = EnGs_Wobble(this, play);
             break;
 
-        case 2:
-            phi_v0 = func_80998D44(this, play);
+        case REACTION_SQUISH:
+            phi_v0 = EnGs_Squish(this, play);
             break;
 
-        case 3:
-        case 5:
-            phi_v0 = func_80998F9C(this, play);
+        case REACTION_STETCH_N_SPIN:
+        case REACTION_SONG:
+            phi_v0 = EnGs_SpinAndStetch(this, play);
             break;
 
-        case 4:
-            phi_v0 = func_809995A4(this, play);
+        case REACTION_TAKEOFF:
+            phi_v0 = EnGs_TakeOffRocket(this, play);
             break;
 
         default:
@@ -476,7 +486,7 @@ void func_8099874C(EnGs* this, PlayState* play) {
 
     if (phi_v0 == 0) {
         this->motionBlurAlphaTarget = 0;
-        if ((this->unk_19C == 5) && (this->songColorId != 0)) {
+        if ((this->reaction == REACTION_SONG) && (this->songColorId != COLOR_INDEX_NONE)) {
             s32 i;
 
             CutsceneManager_Stop(this->csIdList[0]);
@@ -524,13 +534,13 @@ void func_8099874C(EnGs* this, PlayState* play) {
                 if (this->getItemId > GI_NONE) {
                     func_809989B4(this, play);
                 } else {
-                    func_80997D14(this, play);
+                    EnGs_SetupIdle(this, play);
                 }
             } else {
-                func_80997D14(this, play);
+                EnGs_SetupIdle(this, play);
             }
         } else {
-            func_80997D14(this, play);
+            EnGs_SetupIdle(this, play);
         }
     }
 }
@@ -543,14 +553,14 @@ void func_809989B4(EnGs* this, PlayState* play) {
 void func_809989F4(EnGs* this, PlayState* play) {
     if (Actor_HasParent(&this->actor, play)) {
         this->actor.parent = NULL;
-        func_80997D14(this, play);
+        EnGs_SetupIdle(this, play);
     } else {
         Actor_OfferGetItem(&this->actor, play, this->getItemId, this->actor.xzDistToPlayer,
                            this->actor.playerHeightRel);
     }
 }
 
-s32 func_80998A48(EnGs* this, PlayState* play) {
+s32 EnGs_Clock(EnGs* this, PlayState* play) {
     s32 sp3C = -1;
 
     if (this->cutsceneStage == 0) {
@@ -583,7 +593,7 @@ s32 func_80998A48(EnGs* this, PlayState* play) {
     return sp3C;
 }
 
-s32 func_80998BBC(EnGs* this, PlayState* play) {
+s32 EnGs_Wobble(EnGs* this, PlayState* play) {
     s32 sp34 = -1;
 
     if (this->cutsceneStage == 0) {
@@ -611,7 +621,7 @@ s32 func_80998BBC(EnGs* this, PlayState* play) {
     return sp34;
 }
 
-s32 func_80998D44(EnGs* this, PlayState* play) {
+s32 EnGs_Squish(EnGs* this, PlayState* play) {
     s32 sp3C = -1;
     f32 step;
 
@@ -661,8 +671,7 @@ s32 func_80998D44(EnGs* this, PlayState* play) {
     return sp3C;
 }
 
-// more rocket stuff
-s32 func_80998F9C(EnGs* this, PlayState* play) {
+s32 EnGs_SpinAndStetch(EnGs* this, PlayState* play) {
     s32 sp4C = -1;
     f32 sp48;
     f32 sp44;
@@ -779,15 +788,13 @@ s32 func_80998F9C(EnGs* this, PlayState* play) {
     return sp4C;
 }
 
-// EnGs_ColorCopy
-void func_80999584(Color_RGB8* dest, Color_RGB8* source) {
+void EnGs_ColorCopy(Color_RGB8* dest, Color_RGB8* source) {
     dest->r = source->r;
     dest->g = source->g;
     dest->b = source->b;
 }
 
-// exploding or rocket likely
-s32 func_809995A4(EnGs* this, PlayState* play) {
+s32 EnGs_TakeOffRocket(EnGs* this, PlayState* play) {
     static Color_RGB8 sFlashColours[] = {
         { 255, 50, 50 },
         { 50, 50, 255 },
@@ -818,18 +825,18 @@ s32 func_809995A4(EnGs* this, PlayState* play) {
         u8 pad;
 
         this->counter--;
-        func_80999584(&this->primColor, &sFlashColours[2]);
+        EnGs_ColorCopy(&this->primColor, &sFlashColours[2]);
         if (this->counter < 80) {
             if ((this->counter % 20) < 8) {
                 if (this->counter < 20) {
                     if ((this->counter % 20) == 7) {
-                        func_80999584(&this->primColor, &sFlashColours[0]);
+                        EnGs_ColorCopy(&this->primColor, &sFlashColours[0]);
                         this->targetColor = this->primColor;
                         Audio_PlaySfx(NA_SE_SY_WARNING_COUNT_E);
                         this->colorLerpFactor = 0.0f;
                     }
                 } else if ((this->counter % 20) == 7) {
-                    func_80999584(&this->primColor, &sFlashColours[1]);
+                    EnGs_ColorCopy(&this->primColor, &sFlashColours[1]);
                     this->targetColor = this->primColor;
                     Audio_PlaySfx(NA_SE_SY_WARNING_COUNT_N);
                     this->colorLerpFactor = 0.0f;
@@ -896,7 +903,7 @@ s32 func_809995A4(EnGs* this, PlayState* play) {
             this->counter = 10;
             this->flags |= FLAG_DRAW_CULL;
             this->motionBlurAlphaTarget = 0;
-            this->actionFunc = func_80999A8C;
+            this->actionFunc = EnGs_Die;
         } else {
             Actor_PlaySfx_Flagged(&this->actor, NA_SE_EV_STONE_LAUNCH - SFX_FLAG);
         }
@@ -921,8 +928,7 @@ s32 func_809995A4(EnGs* this, PlayState* play) {
     return sp7C;
 }
 
-// EnGs_Die
-void func_80999A8C(EnGs* this, PlayState* play) {
+void EnGs_Die(EnGs* this, PlayState* play) {
     if (this->counter-- <= 0) {
         Actor_Kill(&this->actor);
     }
@@ -943,8 +949,7 @@ void func_80999AC0(EnGs* this) {
     }
 }
 
-// EnGs_HandleBlur ?
-void func_80999B34(EnGs* this) {
+void EnGs_HandleBlur(EnGs* this) {
     if (this->motionBlurAlphaTarget > 0) {
         if (this->motionBlurAlpha == 0) {
             Play_EnableMotionBlur(this->motionBlurAlphaTarget);
@@ -961,6 +966,7 @@ void func_80999B34(EnGs* this) {
     }
 }
 
+// handle getting hit?
 void func_80999BC8(Actor* thisx, PlayState* play2) {
     PlayState* play = play2;
     EnGs* this = (EnGs*)thisx;
@@ -970,7 +976,7 @@ void func_80999BC8(Actor* thisx, PlayState* play2) {
         this->cutsceneStage = 0;
         this->flags |= 1;
         func_80999AC0(this);
-        this->unk_19C = 0;
+        this->reaction = REACTION_CLOCK;
         func_80998704(this, play);
         this->unk208 = 0;
     }
@@ -988,47 +994,47 @@ void func_80999BC8(Actor* thisx, PlayState* play2) {
         }
     }
 
-    if (!(this->flags & (FLAG_TALKING| 0x10)) && (this->timer21A == 0)) {
+    if (!(this->flags & (FLAG_TALKING | 0x10)) && (this->timer21A == 0)) {
         if (this->collider.base.acFlags & AC_HIT) {
             this->cutsceneStage = 0;
             this->collider.base.acFlags &= ~AC_HIT;
 
             switch (this->actor.colChkInfo.damageEffect) {
-                case 15:
+                case GS_DMGEFF_CLOCK:
                     this->flags |= 1;
                     func_80999AC0(this);
-                    this->unk_19C = 0;
+                    this->reaction = REACTION_CLOCK;
                     func_80998704(this, play);
                     this->timer21A = 5;
                     break;
 
-                case 14:
+                case GS_DMGEFF_WOBBLE:
                     this->flags |= 1;
                     func_80999AC0(this);
-                    this->unk_19C = 1;
+                    this->reaction = REACTION_WOBBLE;
                     func_80998704(this, play);
                     this->timer21A = 5;
                     break;
 
-                case 13:
+                case GS_DMGEFF_SQUISH:
                     func_80999AC0(this);
-                    this->unk_19C = 2;
+                    this->reaction = REACTION_SQUISH;
                     func_80998704(this, play);
                     this->timer21A = 5;
                     break;
 
-                case 12:
+                case GS_DMGEFF_TAKEOFF:
                     this->flags |= FLAG_DRAW_TRUSTER;
                     func_80999AC0(this);
-                    this->unk_19C = 4;
+                    this->reaction = REACTION_TAKEOFF;
                     func_80998704(this, play);
                     this->timer21A = 5;
                     break;
 
-                case 11:
+                case GS_DMGEFF_SPIN_N_STETCH:
                     this->flags |= 1;
                     func_80999AC0(this);
-                    this->unk_19C = 3;
+                    this->reaction = REACTION_STETCH_N_SPIN;
                     func_80998704(this, play);
                     this->timer21A = 5;
                     break;
@@ -1053,14 +1059,14 @@ void EnGs_Update(Actor* thisx, PlayState* play) {
         play->msgCtx.msgMode = MSGMODE_NONE;
         play->msgCtx.msgLength = 0;
         this->collider.base.acFlags &= ~AC_HIT;
-        func_80997DEC(this, play);
+        EnGs_SetupTalk(this, play);
     } else if (Actor_OcarinaInteractionAccepted(&this->actor, &play->state)) {
         this->flags |= FLAG_TALKING;
         this->collider.base.acFlags &= ~AC_HIT;
         if (this->actor.csId != CS_ID_NONE) {
-            this->actionFunc = func_80997FF0;
+            this->actionFunc = EnGs_StartSongListen;
         } else {
-            func_80998040(this, play);
+            EnGs_DisplayOcarinaStaff(this, play);
         }
     } else {
         s16 screenPosX;
@@ -1086,7 +1092,7 @@ void EnGs_Update(Actor* thisx, PlayState* play) {
             } else {
                 Math_StepToF(&this->colorLerpFactor, 1.0f, 0.02f);
             }
-            func_80997AFC(this->songColorId, &this->songColor);
+            EnGs_GetSongColor(this->songColorId, &this->songColor);
             Color_RGB8_Lerp(&this->targetColor, &this->songColor, this->colorLerpFactor, &this->primColor);
             if (this->colorLerpFactor >= 1.0f) {
                 this->targetColor = this->primColor;
@@ -1097,7 +1103,7 @@ void EnGs_Update(Actor* thisx, PlayState* play) {
             this->quakeY = 0;
         }
 
-        func_80999B34(this);
+        EnGs_HandleBlur(this);
     }
 }
 

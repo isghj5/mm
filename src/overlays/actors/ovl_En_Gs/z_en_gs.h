@@ -13,7 +13,6 @@ typedef void (*EnGsActionFunc)(struct EnGs*, PlayState*);
 #define ENGS_GETZ_UNK(thisx) ((this)->actor.world.rot.z)
 
 // TODO actor has a flags parameter, needs mapping
-// 200 is unset when returning to idle
 #define FLAG_1 0x1
 #define FLAG_DRAW_TRUSTER 0x2
 #define FLAG_4 0x4 // part of rocket
@@ -25,6 +24,18 @@ typedef void (*EnGsActionFunc)(struct EnGs*, PlayState*);
 #define FLAG_100 0x100 // part of rocket
 #define FLAG_TALKING 0x200
 
+// how is the stone reacting to player interaction
+#define REACTION_CLOCK 0
+#define REACTION_WOBBLE 1
+#define REACTION_SQUISH 2
+#define REACTION_STETCH_N_SPIN 3
+#define REACTION_TAKEOFF 4
+#define REACTION_SONG 5
+
+#define COLOR_INDEX_NONE  0
+#define COLOR_INDEX_GREEN 1 // sonata
+#define COLOR_INDEX_RED   2 // lullaby
+#define COLOR_INDEX_BLUE  3 // bossa nova
 
 typedef enum {
     /* 0 */ ENGS_TYPE_MOON,
@@ -43,13 +54,13 @@ typedef struct EnGs {
     /* 0x197 */ s8 unk_197;
     /* 0x198 */ s16 gossipGrottoIndex; // 0-4, left to right, for the gossip grotto spawns
     /* 0x19A */ s16 flags;
-    /* 0x19C */ s8 unk_19C;
+    /* 0x19C */ s8 reaction;
     /* 0x19D */ u8 cutsceneStage;
     /* 0x19E */ Vec3s unk_19E[3];
     /* 0x1B0 */ Vec3f unk_1B0[2];
-    /* 0x1C8 */ UNK_TYPE1 unk1C8[0xC]; // unused
+    /* 0x1C8 */ UNK_TYPE1 unk1C8[0xC]; // unused: never referenced
     /* 0x1D4 */ s16 counter; // also a timer, damn it is this one of his actors?
-    /* 0x1D6 */ UNK_TYPE1 unk1D6[0x6]; // unused
+    /* 0x1D6 */ UNK_TYPE1 unk1D6[0x6]; // unused; never referenced
     /* 0x1DC */ f32 unk_1DC;
     /* 0x1E0 */ f32 unk_1E0;
     /* 0x1E4 */ f32 unk_1E4;
