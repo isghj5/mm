@@ -27,8 +27,8 @@ void EnGs_Talk(EnGs* this, PlayState* play);
 void EnGs_DisplayOcarinaStaff(EnGs* this, PlayState* play);
 void EnGs_AcceptsOcarinaSong(EnGs* this, PlayState* play);
 void EnGs_CloseSongListen(EnGs* this, PlayState* play);
-void EnGs_SetupSongSet(EnGs* this, PlayState* play);
-void EnGs_SongSet(EnGs* this, PlayState* play);
+void EnGs_SetupGossipGrottoSongSet(EnGs* this, PlayState* play);
+void EnGs_GossipGrottoSongSet(EnGs* this, PlayState* play);
 void func_80998704(EnGs* this, PlayState* play);
 void func_8099874C(EnGs* this, PlayState* play);
 void func_809989B4(EnGs* this, PlayState* play);
@@ -117,15 +117,15 @@ static DamageTable sDamageTable = {
     /* Powder Keg     */ DMG_ENTRY(0, GS_DMGEFF_TAKEOFF),
 };
 
-// not sure what we are getting here, but we are getting some value from save data
+// checking what the other stones were song-set to
 s8 func_80997A90(s16 type, s16 gossipGrottoIndex) {
     s8 returnVar;
 
-    if ((type == 0) || ((type != 1) && (type != 2) && (type == 3))) {
-        returnVar = 0;
+    // why would they write it likethis? just moon|normal or !song_big|song_small would have been fine
+    if ((type == ENGS_TYPE_MOON) || ((type != ENGS_TYPE_SONG_BIG) && (type != ENGS_TYPE_SONG_SMALL) && (type == ENGS_TYPE_NORMAL))) {
+        returnVar = COLOR_INDEX_NONE;
     } else {
-        // the four values of gossipGrottoIndex are 0-4
-        // so the outputs of * 3 are 0,3,6,9.
+        // the four values of gossipGrottoIndex are 0-4, shifted to 0,3,6,9 offsets
         returnVar = (gSaveContext.save.saveInfo.unk_EA0 >> (gossipGrottoIndex * 3)) & 0x7;
     }
     return returnVar;
@@ -161,6 +161,7 @@ void EnGs_Init(Actor* thisx, PlayState* play) {
     Collider_InitAndSetCylinder(play, &this->collider, &this->actor, &sCylinderInit);
     CollisionCheck_SetInfo2(&this->actor.colChkInfo, &sDamageTable, &sColChkInfoInit);
     this->actor.attentionRangeType = ATTENTION_RANGE_6;
+
     this->motionBlurAlphaTarget = 0;
     this->motionBlurAlpha = 0;
     this->colorLerpFactor = 1.0f;
@@ -303,10 +304,13 @@ void EnGs_AcceptsOcarinaSong(EnGs* this, PlayState* play) {
                 case OCARINA_SONG_HEALING:
                 case OCARINA_SONG_EPONAS:
                     if (!Flags_GetSwitch(play, this->switchFlag)) {
-                        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ELF, this->actor.world.pos.x,
-                                    this->actor.world.pos.y + 40.0f, this->actor.world.pos.z, 0, 0, 0,
-                                    FAIRY_PARAMS(FAIRY_TYPE_2, false, 0));
-                        Actor_PlaySfx(&this->actor, NA_SE_EV_BUTTERFRY_TO_FAIRY);
+                        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_ELF, 
+                                    this->actor.world.pos.x,
+                                    this->actor.world.pos.y + 40.0f, 
+                                    this->actor.world.pos.z, 
+                                    0, 0, 0,
+                                    FAIRY_PARAMS(FAIRY_TYPE_2, false, 0)); // BIG FAIRY
+                        Actor_PlaySfx(&this->actor, NA_SE_EV_BUTTERFRY_TO_FAIRY); // ah thats here not in the fairy, neat
                         Flags_SetSwitch(play, this->switchFlag);
                     }
                     break;
@@ -325,9 +329,9 @@ void EnGs_AcceptsOcarinaSong(EnGs* this, PlayState* play) {
                     if ((this->actor.params == ENGS_TYPE_SONG_BIG) && (GET_PLAYER_FORM == PLAYER_FORM_DEKU)) {
                         this->songColorId = COLOR_INDEX_GREEN;
                         this->reaction = REACTION_SONG;
-                        this->flags |= 1;
+                        this->flags |= 0x1;
                         func_80999AC0(this);
-                        EnGs_SetupSongSet(this, play);
+                        EnGs_SetupGossipGrottoSongSet(this, play);
                     }
                     break;
 
@@ -335,9 +339,9 @@ void EnGs_AcceptsOcarinaSong(EnGs* this, PlayState* play) {
                     if ((this->actor.params == ENGS_TYPE_SONG_BIG) && (GET_PLAYER_FORM == PLAYER_FORM_ZORA)) {
                         this->songColorId = COLOR_INDEX_BLUE;
                         this->reaction = REACTION_SONG;
-                        this->flags |= 1;
+                        this->flags |= 0x1;
                         func_80999AC0(this);
-                        EnGs_SetupSongSet(this, play);
+                        EnGs_SetupGossipGrottoSongSet(this, play);
                     }
                     break;
 
@@ -345,9 +349,9 @@ void EnGs_AcceptsOcarinaSong(EnGs* this, PlayState* play) {
                     if ((this->actor.params == ENGS_TYPE_SONG_BIG) && (GET_PLAYER_FORM == PLAYER_FORM_GORON)) {
                         this->songColorId = COLOR_INDEX_RED;
                         this->reaction = REACTION_SONG;
-                        this->flags |= 1;
+                        this->flags |= 0x1;
                         func_80999AC0(this);
-                        EnGs_SetupSongSet(this, play);
+                        EnGs_SetupGossipGrottoSongSet(this, play);
                     }
                     break;
 
@@ -393,7 +397,7 @@ f32 func_80998334(EnGs* this, PlayState* play, f32* amp, f32* target, s16* count
     return ret;
 }
 
-void EnGs_SetupSongSet(EnGs* this, PlayState* play) {
+void EnGs_SetupGossipGrottoSongSet(EnGs* this, PlayState* play) {
     EnGs* gossipStone = NULL;
 
     // find other gossip stones that have been set with the same color, and make them join in the spin
@@ -411,10 +415,10 @@ void EnGs_SetupSongSet(EnGs* this, PlayState* play) {
     } while (gossipStone != NULL);
 
     Player_SetCsActionWithHaltedActors(play, &this->actor, PLAYER_CSACTION_WAIT);
-    this->actionFunc = EnGs_SongSet;
+    this->actionFunc = EnGs_GossipGrottoSongSet;
 }
 
-void EnGs_SongSet(EnGs* this, PlayState* play) {
+void EnGs_GossipGrottoSongSet(EnGs* this, PlayState* play) {
     EnGs* gossipStone;
     Vec3f heightTarget;
 
@@ -569,7 +573,7 @@ s32 EnGs_Clock(EnGs* this, PlayState* play) {
         Actor_PlaySfx(&this->actor, NA_SE_EN_STALKID_ATTACK);
 
         this->counter = 0;
-        this->flags |= 1;
+        this->flags |= 0x1;
         this->quakeY = 5;
         this->quakeDuration = 40;
         this->timer197++;
@@ -587,7 +591,7 @@ s32 EnGs_Clock(EnGs* this, PlayState* play) {
                 Actor_PlaySfx(&this->actor, NA_SE_EV_FAIVE_LUPY_COUNT);
                 Message_StartTextbox(play, 0x20D2, NULL); // hours remaining
             }
-            this->flags &= ~1;
+            this->flags &= ~0x1;
             sp3C = 0;
         }
     }
@@ -1124,7 +1128,7 @@ void EnGs_Draw(Actor* thisx, PlayState* play) {
     Gfx_SetupDL25_Opa(play->state.gfxCtx);
     Matrix_Push();
 
-    if (this->flags & 1) {
+    if (this->flags & 0x1) {
         Matrix_RotateYS(this->unk_19E[0].y, MTXMODE_APPLY);
         Matrix_RotateXS(this->unk_19E[0].x, MTXMODE_APPLY);
         Matrix_RotateZS(this->unk_19E[0].z, MTXMODE_APPLY);
